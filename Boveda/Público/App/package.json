@@ -1,0 +1,13 @@
+{
+  "name": "boveda",
+  "version": "2.0.0-pre.1",
+  "private": true,
+  "type": "module",
+  "description": "Bóveda de documentos: pasaporte, cédula, licencia, SOAT, técnico-mecánica, seguros, garantías y contratos, con avisos antes de que venzan. Semilla del kit de Equipo Emergencias.",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

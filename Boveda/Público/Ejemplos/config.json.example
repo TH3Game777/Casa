@@ -1,0 +1,9 @@
+{
+  "app": "Boveda",
+  "modo": "inactiva",
+  "instancia": "casa-v2-boveda",
+  "quipu": {
+    "activo": false
+  },
+  "https": false
+}

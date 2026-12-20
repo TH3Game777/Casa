@@ -1,0 +1,13 @@
+{
+  "name": "mantenimiento",
+  "version": "2.0.0-pre.1",
+  "private": true,
+  "type": "module",
+  "description": "Mantenimiento de casa, vehículo y equipos: tareas cada N meses o N km, último servicio, próximo servicio (estimado por el ritmo de km), historial y costos.",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

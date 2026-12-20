@@ -1,0 +1,9 @@
+{
+  "app": "Mantenimiento",
+  "modo": "inactiva",
+  "instancia": "casa-v2-mantenimiento",
+  "quipu": {
+    "activo": false
+  },
+  "https": false
+}

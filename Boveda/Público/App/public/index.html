@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="application-name" content="Bóveda">
+<title>Bóveda · documentos</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141518'/%3E%3Ctext x='16' y='23' font-family='Georgia' font-size='20' fill='%23b9a7e8' text-anchor='middle'%3EB%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="comun.css">
+<style>
+  :root { --acento: #b9a7e8; }
+  .tarjeta.vencido { border-color: rgba(224,87,79,.55); }
+  .tarjeta.urgente { border-color: rgba(224,87,79,.4); }
+  .tarjeta.por-vencer { border-color: rgba(224,164,58,.45); }
+  .icono { font-size: 22px; float: right; }
+  .numero { font-family: ui-monospace, Consolas, monospace; letter-spacing: .5px; }
+  .archivos a { margin-right: 8px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="envoltura">
+  <header class="cabeza">
+    <h1>Bóveda</h1>
+    <span class="lema">Tus documentos importantes, y un aviso antes de que venzan.</span>
+    <span class="espacio"></span>
+    <button class="principal" id="nuevo">+ Documento</button>
+  </header>
+  <p class="nota-privada">Los datos se guardan en la instalación privada de este PC. Los avisos y el resumen pueden incluir nombre, tipo, titular y fecha del documento. Se excluyen número, referencia, notas y adjuntos.</p>
+
+  <div class="resumen" id="resumen"></div>
+
+  <nav class="pestanas">
+    <button data-vista="v-todos">Documentos</button>
+    <button data-vista="v-emergencia">Kit de emergencia</button>
+    <button data-vista="v-papelera">Papelera</button>
+  </nav>
+
+  <section class="vista" id="v-todos">
+    <div class="fila" style="margin-bottom:12px">
+      <input class="buscador" id="buscar" placeholder="Buscar por nombre, titular, entidad…">
+      <select id="filtroTipo" style="max-width:220px"><option value="">Todos los tipos</option></select>
+      <label class="fila" style="gap:6px"><input type="checkbox" id="ocultarNum" checked> Ocultar números</label>
+    </div>
+    <div class="tarjetas" id="lista"></div>
+  </section>
+
+  <section class="vista oculto" id="v-emergencia">
+    <p>Marca en cada documento «Incluir en el kit de emergencia». La exportación queda en la carpeta privada <b>Datos/emergencias</b> con tipo, titular, entidad, teléfono y vencimiento. Los números van enmascarados (solo los últimos 4).</p>
+    <button class="principal" id="exportar">Generar semilla para Equipo Emergencias</button>
+    <div id="emergLista" style="margin-top:16px"></div>
+  </section>
+
+  <section class="vista oculto" id="v-papelera"><div id="papelera"></div></section>
+</div>
+
+<dialog id="dlgDoc">
+  <form method="dialog" id="formDoc">
+    <h2 id="tituloDlg">Documento</h2>
+    <div class="rejilla">
+      <label>Tipo <select name="tipo" id="selTipo"></select></label>
+      <label>Nombre <input name="titulo" placeholder="p. ej. Pasaporte, SOAT moto"></label>
+      <label>Titular <input name="titular" placeholder="Nombre del titular"></label>
+      <label>Número <input name="numero" autocomplete="off"></label>
+      <label>Entidad / aseguradora / tienda <input name="entidad"></label>
+      <label>Teléfono de la entidad <input name="telefono" inputmode="tel"></label>
+      <label>Referencia (placa, serial, póliza) <input name="referencia"></label>
+      <label>Valor pagado (COP) <input name="valor" inputmode="numeric"></label>
+      <label>Expedición <input type="date" name="expedicion"></label>
+      <label>Vencimiento <input type="date" name="vencimiento"></label>
+      <label>Avisar cuántos días antes <input name="avisarDias" inputmode="numeric" placeholder="según el tipo"></label>
+      <label class="fila" style="gap:6px;align-self:end"><input type="checkbox" name="emergencia"> Incluir en el kit de emergencia</label>
+      <label class="ancho">Notas (dónde está el original, coberturas…) <textarea name="notas"></textarea></label>
+    </div>
+    <div id="zonaArchivos" class="oculto" style="margin-top:12px">
+      <label>Copias digitales (PDF o foto)</label>
+      <div class="archivos" id="archivosDoc"></div>
+      <input type="file" id="subir" accept=".pdf,image/*,.txt" multiple style="margin-top:6px">
+    </div>
+    <div class="pie">
+      <button type="button" class="peligro oculto" id="borrar">Mandar a la papelera</button>
+      <span class="espacio"></span>
+      <button value="cancelar" formnovalidate>Cancelar</button>
+      <button class="principal" value="guardar" id="guardar">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgRenovar">
+  <form method="dialog" id="formRenovar">
+    <h2>Renovar <span id="renNombre"></span></h2>
+    <div class="rejilla">
+      <label>Nuevo vencimiento <input type="date" name="vencimiento" required></label>
+      <label>Fecha de expedición <input type="date" name="expedicion"></label>
+      <label>Nuevo número (si cambió) <input name="numero" autocomplete="off"></label>
+      <label>Valor pagado (COP) <input name="valor" inputmode="numeric"></label>
+      <label class="fila ancho" style="gap:6px"><input type="checkbox" name="aBilletera" checked> Enviar el gasto a Billetera</label>
+    </div>
+    <div class="pie">
+      <button value="cancelar" formnovalidate>Cancelar</button>
+      <button class="principal" value="guardar">Renovar</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module">
+import { api, $, esc, fecha, cuando, pesos, aviso, datosDe, llenar, pestanas } from "./comun.js";
+
+let TIPOS = {}, DOCS = [], actual = null;
+const ESTADOS = { vencido: ["mal", "Vencido"], urgente: ["mal", "Vence pronto"], "por-vencer": ["alerta", "Por vencer"], vigente: ["bien", "Vigente"], "sin-vencimiento": ["", "No vence"] };
+const enmascarar = (n) => { const s = String(n || "").replace(/\s/g, ""); return !s ? "" : s.length <= 4 ? "••••" : "•••" + s.slice(-4); };
+
+async function cargar() {
+  const r = await api("/api/documentos");
+  DOCS = r.documentos;
+  pintar();
+}
+
+function pintar() {
+  const c = (e) => DOCS.filter((d) => d.estado === e).length;
+  $("#resumen").innerHTML = `
+    <div class="cifra"><b>${DOCS.length}</b><span>documentos</span></div>
+    <div class="cifra"><b style="color:var(--mal)">${c("vencido")}</b><span>vencidos</span></div>
+    <div class="cifra"><b style="color:var(--mal)">${c("urgente")}</b><span>vencen en 7 días</span></div>
+    <div class="cifra"><b style="color:var(--alerta)">${c("por-vencer")}</b><span>en ventana de aviso</span></div>`;
+
+  const q = $("#buscar").value.toLowerCase().trim(), t = $("#filtroTipo").value, ocultar = $("#ocultarNum").checked;
+  const lista = DOCS.filter((d) => (!t || d.tipo === t) && (!q || [d.titulo, d.titular, d.entidad, d.referencia, d.tipoNombre].join(" ").toLowerCase().includes(q)));
+  $("#lista").innerHTML = lista.length ? lista.map((d) => {
+    const [cls, txt] = ESTADOS[d.estado] || ["", ""];
+    return `<div class="tarjeta ${d.estado}">
+      <span class="icono">${d.icono || "📁"}</span>
+      <h3>${esc(d.titulo)}</h3>
+      <div class="meta">${esc(d.tipoNombre)}${d.titular ? " · " + esc(d.titular) : ""}${d.entidad ? " · " + esc(d.entidad) : ""}</div>
+      ${d.numero ? `<div class="numero">${esc(ocultar ? enmascarar(d.numero) : d.numero)}</div>` : ""}
+      <div class="fila" style="margin-top:8px">
+        <span class="etiqueta ${cls}">${txt}</span>
+        ${d.vencimiento ? `<span class="meta">${fecha(d.vencimiento)} · ${cuando(d.dias)}</span>` : ""}
+      </div>
+      ${d.archivos.length ? `<div class="meta" style="margin-top:6px">📎 ${d.archivos.length} copia(s) digital(es)</div>` : ""}
+      <div class="acciones">
+        <button class="chico" data-editar="${d.id}">Abrir</button>
+        ${d.vencimiento ? `<button class="chico" data-renovar="${d.id}">Renovar</button>` : ""}
+        ${d.numero ? `<button class="chico" data-copiar="${d.id}">Copiar número</button>` : ""}
+      </div></div>`;
+  }).join("") : `<div class="vacio">${DOCS.length ? "Nada coincide con la búsqueda." : "Aún no hay documentos. Empieza por el pasaporte, la cédula o el SOAT."}</div>`;
+
+  const em = DOCS.filter((d) => d.emergencia);
+  $("#emergLista").innerHTML = em.length ? `<table><tr><th>Documento</th><th>Titular</th><th class="opcional">Entidad</th><th class="opcional">Teléfono</th><th>Vence</th></tr>${em.map((d) =>
+    `<tr><td>${esc(d.titulo)}</td><td>${esc(d.titular)}</td><td class="opcional">${esc(d.entidad)}</td><td class="opcional">${esc(d.telefono)}</td><td>${fecha(d.vencimiento)}</td></tr>`).join("")}</table>`
+    : `<div class="vacio">Ningún documento marcado para el kit todavía.</div>`;
+}
+
+function abrir(doc) {
+  actual = doc || null;
+  const f = $("#formDoc");
+  llenar(f, doc || { tipo: "pasaporte", titular: "" });
+  $("#tituloDlg").textContent = doc ? doc.titulo : "Nuevo documento";
+  $("#borrar").classList.toggle("oculto", !doc);
+  $("#zonaArchivos").classList.toggle("oculto", !doc);
+  pintarArchivos();
+  $("#dlgDoc").showModal();
+}
+function pintarArchivos() {
+  if (!actual) return;
+  $("#archivosDoc").innerHTML = actual.archivos.map((a) =>
+    `<span><a href="/api/documentos/${actual.id}/archivos/${encodeURIComponent(a.nombre)}" target="_blank">${esc(a.nombre)}</a><button type="button" class="chico peligro" data-quitar="${esc(a.nombre)}" title="Quitar">×</button></span>`).join(" ") || `<span class="meta">Sin copias todavía.</span>`;
+}
+
+$("#formDoc").addEventListener("submit", async (e) => {
+  if (e.submitter?.value !== "guardar") return;
+  e.preventDefault();
+  const datos = datosDe(e.target);
+  try {
+    if (actual) await api(`/api/documentos/${actual.id}`, { method: "PUT", body: datos });
+    else await api("/api/documentos", { body: datos });
+    $("#dlgDoc").close();
+    aviso("Guardado");
+    cargar();
+  } catch (er) { aviso(er.message); }
+});
+$("#selTipo").addEventListener("change", (e) => {
+  const f = $("#formDoc");
+  if (!f.titulo.value || Object.values(TIPOS).some((t) => t.nombre === f.titulo.value)) f.titulo.value = TIPOS[e.target.value]?.nombre || "";
+  f.avisarDias.placeholder = `según el tipo: ${TIPOS[e.target.value]?.avisar ?? 30}`;
+});
+$("#borrar").addEventListener("click", async () => {
+  if (!actual) return;
+  await api(`/api/documentos/${actual.id}`, { method: "DELETE" });
+  $("#dlgDoc").close(); aviso("En la papelera"); cargar();
+});
+$("#subir").addEventListener("change", async (e) => {
+  for (const file of e.target.files) {
+    if (file.size > 18 * 1024 * 1024) { aviso(`${file.name} pesa más de 18 MB`); continue; }
+    const base64 = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(file); });
+    try { const r = await api(`/api/documentos/${actual.id}/archivos`, { body: { nombre: file.name, base64 } }); actual = r.documento; pintarArchivos(); }
+    catch (er) { aviso(er.message); }
+  }
+  e.target.value = ""; cargar();
+});
+$("#archivosDoc").addEventListener("click", async (e) => {
+  const n = e.target.dataset.quitar; if (!n) return;
+  const r = await api(`/api/documentos/${actual.id}/archivos/${encodeURIComponent(n)}`, { method: "DELETE" });
+  actual = r.documento; pintarArchivos(); cargar();
+});
+
+let renovando = null;
+$("#lista").addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const d = DOCS.find((x) => x.id === (b.dataset.editar || b.dataset.renovar || b.dataset.copiar));
+  if (b.dataset.editar) abrir(d);
+  if (b.dataset.copiar) { await navigator.clipboard.writeText(d.numero); aviso("Número copiado"); }
+  if (b.dataset.renovar) {
+    renovando = d; $("#renNombre").textContent = d.titulo;
+    llenar($("#formRenovar"), { aBilletera: true }); $("#dlgRenovar").showModal();
+  }
+});
+$("#formRenovar").addEventListener("submit", async (e) => {
+  if (e.submitter?.value !== "guardar") return;
+  e.preventDefault();
+  try { await api(`/api/documentos/${renovando.id}/renovar`, { body: datosDe(e.target) }); $("#dlgRenovar").close(); aviso("Renovado"); cargar(); }
+  catch (er) { aviso(er.message); }
+});
+$("#exportar").addEventListener("click", async () => {
+  try { const r = await api("/api/emergencias/exportar", { method: "POST" }); aviso(`Semilla lista: ${r.documentos} documento(s)`); }
+  catch (er) { aviso(er.message); }
+});
+for (const id of ["#buscar", "#filtroTipo", "#ocultarNum"]) $(id).addEventListener("input", pintar);
+$("#nuevo").addEventListener("click", () => abrir(null));
+
+async function cargarPapelera() {
+  const r = await api("/api/papelera");
+  $("#papelera").innerHTML = r.papelera.length ? `<table>${r.papelera.map((d) =>
+    `<tr><td>${esc(d.titulo)}</td><td class="meta">${esc(d.tipoNombre)}</td><td><button class="chico" data-restaurar="${d.id}">Restaurar</button></td></tr>`).join("")}</table>` : `<div class="vacio">La papelera está vacía.</div>`;
+}
+$("#papelera").addEventListener("click", async (e) => {
+  const id = e.target.dataset.restaurar; if (!id) return;
+  await api(`/api/papelera/${id}/restaurar`, { method: "POST" }); aviso("Restaurado"); cargarPapelera(); cargar();
+});
+
+const t = await api("/api/tipos");
+TIPOS = t.tipos;
+const opciones = Object.entries(TIPOS).map(([k, v]) => `<option value="${k}">${v.icono} ${esc(v.nombre)}</option>`).join("");
+$("#selTipo").innerHTML = opciones;
+$("#filtroTipo").innerHTML += opciones;
+pestanas((v) => { if (v === "v-papelera") cargarPapelera(); });
+cargar();
+</script>
+</body>
+</html>

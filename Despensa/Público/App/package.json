@@ -1,0 +1,13 @@
+{
+  "name": "despensa",
+  "version": "2.0.0-pre.1",
+  "private": true,
+  "type": "module",
+  "description": "Despensa: inventario por lotes con vencimiento, lista de mercado según los menús de Kuxtal, compras con gasto a Billetera y avisos de vencimiento a Quipu.",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

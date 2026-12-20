@@ -1,0 +1,10 @@
+{
+  "app": "Despensa",
+  "modo": "inactiva",
+  "instancia": "casa-v2-despensa",
+  "quipu": {
+    "activo": false
+  },
+  "https": false,
+  "fuentes": "local"
+}

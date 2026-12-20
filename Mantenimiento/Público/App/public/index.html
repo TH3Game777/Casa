@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="application-name" content="Mantenimiento">
+<title>Mantenimiento · casa, vehículo y equipos</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141518'/%3E%3Ctext x='16' y='23' font-family='Georgia' font-size='20' fill='%237fb8d8' text-anchor='middle'%3EM%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="comun.css">
+<style>
+  :root { --acento: #7fb8d8; }
+  .tarea { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--borde); }
+  .tarea:last-child { border-bottom: 0; }
+  .tarea .cual { flex: 1; min-width: 0; }
+  .tarea .cual small { color: var(--suave); display: block; }
+  .icono { font-size: 22px; float: right; }
+  .plantillas label { display: flex; gap: 8px; align-items: center; color: var(--texto); font-size: 14px; padding: 3px 0; }
+  .tareasServicio label { display: flex; gap: 8px; align-items: center; color: var(--texto); font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="envoltura">
+  <header class="cabeza">
+    <h1>Mantenimiento</h1>
+    <span class="lema">Casa, vehículo y equipos: qué toca y cuándo.</span>
+    <span class="espacio"></span>
+    <button id="btnServicio" class="principal">✓ Registrar servicio</button>
+    <button id="btnActivo">+ Activo</button>
+  </header>
+
+  <div class="resumen" id="resumen"></div>
+
+  <nav class="pestanas">
+    <button data-vista="v-proximo">Próximos</button>
+    <button data-vista="v-activos">Activos</button>
+    <button data-vista="v-historial">Historial y costos</button>
+  </nav>
+
+  <section class="vista" id="v-proximo"><div id="proximas"></div></section>
+  <section class="vista oculto" id="v-activos"><div class="tarjetas" id="activos"></div></section>
+  <section class="vista oculto" id="v-historial"><div id="historial"></div></section>
+</div>
+
+<dialog id="dlgActivo">
+  <form method="dialog" id="formActivo">
+    <h2 id="tituloActivo">Nuevo activo</h2>
+    <div class="rejilla">
+      <label>Categoría <select name="categoria" id="selCat"></select></label>
+      <label>Nombre <input name="nombre" placeholder="p. ej. Carro, Apartamento, Portátil" required></label>
+      <label>Marca / modelo <input name="detalle"></label>
+      <label>Placa / serial <input name="referencia"></label>
+      <label>Ubicación <input name="ubicacion"></label>
+      <label>Fecha de compra <input type="date" name="compra"></label>
+      <label id="campoKm">Kilometraje actual <input name="km" inputmode="numeric"></label>
+      <label class="fila oculto" id="campoArchivado" style="gap:6px;align-self:end"><input type="checkbox" name="archivado"> Archivado (ya no lo tengo)</label>
+      <label class="ancho">Notas <textarea name="notas"></textarea></label>
+    </div>
+    <div id="zonaPlantillas" class="plantillas" style="margin-top:12px">
+      <label style="color:var(--suave)">Tareas sugeridas (puedes cambiarlas después)</label>
+      <div id="plantillas"></div>
+    </div>
+    <div class="pie">
+      <button value="cancelar" formnovalidate>Cancelar</button>
+      <button class="principal" value="guardar">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgTarea">
+  <form method="dialog" id="formTarea">
+    <h2 id="tituloTarea">Tarea</h2>
+    <div class="rejilla">
+      <label class="ancho">Qué hay que hacer <input name="nombre" required></label>
+      <label>Cada cuántos meses <input name="cadaMeses" inputmode="numeric"></label>
+      <label>o cada cuántos km <input name="cadaKm" inputmode="numeric"></label>
+      <label>Última vez (fecha) <input type="date" name="ultimaFecha"></label>
+      <label>Última vez (km) <input name="ultimoKm" inputmode="numeric"></label>
+      <label>Avisar días antes <input name="avisarDias" inputmode="numeric" placeholder="14"></label>
+      <label>Avisar km antes <input name="avisarKm" inputmode="numeric" placeholder="500"></label>
+      <label class="ancho">Notas (repuesto, referencia, taller) <textarea name="notas"></textarea></label>
+    </div>
+    <div class="pie">
+      <button type="button" class="peligro" id="quitarTarea">Quitar tarea</button>
+      <span class="espacio"></span>
+      <button value="cancelar" formnovalidate>Cancelar</button>
+      <button class="principal" value="guardar">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgServicio">
+  <form method="dialog" id="formServicio">
+    <h2>Registrar servicio</h2>
+    <div class="rejilla">
+      <label>Activo <select name="activoId" id="selActivo"></select></label>
+      <label>Fecha <input type="date" name="fecha"></label>
+      <div class="ancho tareasServicio" id="tareasServicio"></div>
+      <label class="ancho">Descripción (si no es una de las tareas) <input name="descripcion"></label>
+      <label>Kilometraje <input name="km" inputmode="numeric"></label>
+      <label>Costo (COP) <input name="costo" inputmode="numeric"></label>
+      <label>Taller / proveedor <input name="proveedor"></label>
+      <label class="fila" style="gap:6px;align-self:end"><input type="checkbox" name="aBilletera" checked> Enviar el costo a Billetera</label>
+      <label class="ancho">Notas <textarea name="notas"></textarea></label>
+    </div>
+    <div class="pie">
+      <button value="cancelar" formnovalidate>Cancelar</button>
+      <button class="principal" value="guardar">Registrar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgKm">
+  <form method="dialog" id="formKm">
+    <h2>Kilometraje de <span id="kmNombre"></span></h2>
+    <div class="rejilla">
+      <label>Km actuales <input name="km" inputmode="numeric" required></label>
+      <label>Fecha <input type="date" name="fecha"></label>
+    </div>
+    <div class="pie"><button value="cancelar" formnovalidate>Cancelar</button><button class="principal" value="guardar">Guardar</button></div>
+  </form>
+</dialog>
+
+<script type="module">
+import { api, $, $$, esc, fecha, cuando, pesos, num, aviso, datosDe, llenar, pestanas, hoy } from "./comun.js";
+
+let CAT = {}, PLANT = {}, TODO = { activos: [], proximas: [], servicios: [] };
+let activoEditando = null, tareaEditando = null, kmActivo = null;
+const ESTADO = { vencida: ["mal", "Atrasado"], pronto: ["alerta", "Toca pronto"], "al-dia": ["bien", "Al día"], "sin-registro": ["", "Sin registro"] };
+const usaKm = (cat) => cat === "vehiculo" || cat === "moto";
+
+function cuandoTarea(t) {
+  const p = t.proximo, partes = [];
+  if (p.estado === "sin-registro") return "Registra la última vez para calcular la próxima.";
+  if (p.fecha) partes.push(`${fecha(p.fecha)} (${cuando(p.dias)})${p.estimadoPorKm ? " · estimado por tu ritmo de km" : ""}`);
+  if (p.kmFaltan !== null) partes.push(p.kmFaltan < 0 ? `pasado por ${num(-p.kmFaltan)} km` : `faltan ${num(p.kmFaltan)} km (a los ${num(p.kmProximo)})`);
+  return partes.join(" · ");
+}
+const cadaTxt = (t) => [t.cadaMeses ? `cada ${t.cadaMeses} meses` : "", t.cadaKm ? `cada ${num(t.cadaKm)} km` : ""].filter(Boolean).join(" o ");
+
+async function cargar() {
+  TODO = await api("/api/todo");
+  const act = TODO.activos.filter((a) => !a.archivado);
+  const mes = hoy().slice(0, 7);
+  const gastoMes = TODO.servicios.filter((s) => s.fecha.startsWith(mes)).reduce((x, s) => x + (s.costo || 0), 0);
+  $("#resumen").innerHTML = `
+    <div class="cifra"><b>${act.length}</b><span>activos</span></div>
+    <div class="cifra"><b style="color:var(--mal)">${TODO.proximas.filter((t) => t.proximo.estado === "vencida").length}</b><span>atrasadas</span></div>
+    <div class="cifra"><b style="color:var(--alerta)">${TODO.proximas.filter((t) => t.proximo.estado === "pronto").length}</b><span>tocan pronto</span></div>
+    <div class="cifra"><b>${pesos(gastoMes)}</b><span>gastado este mes</span></div>`;
+
+  $("#proximas").innerHTML = TODO.proximas.length ? `<div class="tarjeta">${TODO.proximas.map((t) => {
+    const [c, txt] = ESTADO[t.proximo.estado];
+    return `<div class="tarea"><span>${t.icono || "🧰"}</span><div class="cual"><b>${esc(t.nombre)}</b> · ${esc(t.activo)}<small>${cuandoTarea(t)}</small></div>
+      <span class="etiqueta ${c}">${txt}</span><button class="chico" data-hecho="${t.id}">Hecho</button><button class="chico" data-tarea="${t.id}">Editar</button></div>`;
+  }).join("")}</div>` : `<div class="vacio">Aún no hay nada programado. Agrega tu primer activo (el carro, la casa, el portátil…) con «+ Activo».</div>`;
+
+  $("#activos").innerHTML = TODO.activos.length ? TODO.activos.map((a) => `
+    <div class="tarjeta" style="${a.archivado ? "opacity:.55" : ""}">
+      <span class="icono">${a.icono || "🧰"}</span>
+      <h3>${esc(a.nombre)}</h3>
+      <div class="meta">${esc(a.categoriaNombre)}${a.detalle ? " · " + esc(a.detalle) : ""}${a.referencia ? " · " + esc(a.referencia) : ""}</div>
+      ${usaKm(a.categoria) ? `<div class="meta">${a.km !== null ? `${num(a.km)} km (${fecha(a.kmFecha)})` : "Sin kilometraje"}${a.kmPorDia ? ` · ~${num(Math.round(a.kmPorDia * 30))} km/mes` : ""}</div>` : ""}
+      <div class="meta">Últimos 12 meses: ${pesos(a.gasto12m)}</div>
+      <div style="margin-top:8px">${a.tareas.map((t) => { const [c] = ESTADO[t.proximo.estado]; return `<div class="tarea"><div class="cual">${esc(t.nombre)}<small>${cadaTxt(t)}</small></div><span class="etiqueta ${c}">${ESTADO[t.proximo.estado][1]}</span><button class="chico" data-tarea="${t.id}">Editar</button></div>`; }).join("") || `<div class="meta">Sin tareas.</div>`}</div>
+      <div class="acciones">
+        <button class="chico" data-nueva-tarea="${a.id}">+ Tarea</button>
+        ${usaKm(a.categoria) ? `<button class="chico" data-km="${a.id}">Anotar km</button>` : ""}
+        <button class="chico" data-activo="${a.id}">Editar</button>
+      </div>
+    </div>`).join("") : `<div class="vacio">Sin activos todavía.</div>`;
+
+  const porAnio = {};
+  for (const s of TODO.servicios) porAnio[s.fecha.slice(0, 4)] = (porAnio[s.fecha.slice(0, 4)] || 0) + (s.costo || 0);
+  $("#historial").innerHTML = TODO.servicios.length ? `
+    <div class="fila" style="margin-bottom:10px">${Object.entries(porAnio).sort().reverse().map(([y, v]) => `<span class="etiqueta">${y}: ${pesos(v)}</span>`).join(" ")}</div>
+    <table><tr><th>Fecha</th><th>Activo</th><th>Qué se hizo</th><th class="opcional">Km</th><th class="opcional">Taller</th><th class="num">Costo</th><th></th></tr>
+    ${TODO.servicios.map((s) => `<tr><td>${fecha(s.fecha)}</td><td>${esc(s.activo)}</td><td>${esc([...s.tareasNombres, s.descripcion].filter(Boolean).join(", "))}${s.notas ? `<br><small class="meta">${esc(s.notas)}</small>` : ""}</td>
+      <td class="opcional">${s.km !== null ? num(s.km) : ""}</td><td class="opcional">${esc(s.proveedor)}</td><td class="num">${pesos(s.costo)}</td>
+      <td><button class="chico peligro" data-borrar-servicio="${s.id}" title="Borrar registro">×</button></td></tr>`).join("")}</table>`
+    : `<div class="vacio">Cuando registres un servicio aparecerá aquí con su costo.</div>`;
+}
+
+// ---- Activo ----
+function pintarPlantillas() {
+  const cat = $("#selCat").value;
+  $("#campoKm").classList.toggle("oculto", !usaKm(cat) || !!activoEditando);
+  $("#plantillas").innerHTML = (PLANT[cat] || []).map((p) => `<label><input type="checkbox" name="pl" value="${esc(p.nombre)}" checked> ${esc(p.nombre)} <span class="meta">(${cadaTxt(p)})</span></label>`).join("") || `<span class="meta">Sin sugerencias para esta categoría.</span>`;
+}
+function abrirActivo(a) {
+  activoEditando = a || null;
+  llenar($("#formActivo"), a || { categoria: "vehiculo" });
+  $("#tituloActivo").textContent = a ? a.nombre : "Nuevo activo";
+  $("#zonaPlantillas").classList.toggle("oculto", !!a);
+  $("#campoArchivado").classList.toggle("oculto", !a);
+  pintarPlantillas();
+  $("#dlgActivo").showModal();
+}
+$("#selCat").addEventListener("change", pintarPlantillas);
+$("#formActivo").addEventListener("submit", async (e) => {
+  if (e.submitter?.value !== "guardar") return;
+  e.preventDefault();
+  const d = datosDe(e.target);
+  d.plantillas = $$("#plantillas input:checked").map((x) => x.value);
+  try {
+    if (activoEditando) await api(`/api/activos/${activoEditando.id}`, { method: "PUT", body: d });
+    else await api("/api/activos", { body: d });
+    $("#dlgActivo").close(); aviso("Guardado"); cargar();
+  } catch (er) { aviso(er.message); }
+});
+
+// ---- Tarea ----
+let activoDeTarea = null;
+function abrirTarea(t, activoId) {
+  tareaEditando = t || null; activoDeTarea = t?.activoId || activoId;
+  llenar($("#formTarea"), t || {});
+  $("#tituloTarea").textContent = t ? t.nombre : "Nueva tarea";
+  $("#quitarTarea").classList.toggle("oculto", !t);
+  $("#dlgTarea").showModal();
+}
+$("#formTarea").addEventListener("submit", async (e) => {
+  if (e.submitter?.value !== "guardar") return;
+  e.preventDefault();
+  const d = { ...datosDe(e.target), activoId: activoDeTarea };
+  try {
+    if (tareaEditando) await api(`/api/tareas/${tareaEditando.id}`, { method: "PUT", body: d });
+    else await api("/api/tareas", { body: d });
+    $("#dlgTarea").close(); aviso("Guardado"); cargar();
+  } catch (er) { aviso(er.message); }
+});
+$("#quitarTarea").addEventListener("click", async () => {
+  await api(`/api/tareas/${tareaEditando.id}`, { method: "DELETE" });
+  $("#dlgTarea").close(); aviso("Tarea quitada"); cargar();
+});
+
+// ---- Servicio ----
+function pintarTareasServicio(marcar) {
+  const a = TODO.activos.find((x) => x.id === $("#selActivo").value);
+  $("#tareasServicio").innerHTML = a?.tareas.length ? `<label style="color:var(--suave)">Qué se hizo</label>` + a.tareas.map((t) =>
+    `<label><input type="checkbox" name="t" value="${t.id}" ${t.id === marcar ? "checked" : ""}> ${esc(t.nombre)}</label>`).join("") : "";
+  $("#formServicio").km.closest("label").classList.toggle("oculto", !a || !usaKm(a.categoria));
+}
+function abrirServicio(tareaId) {
+  const act = TODO.activos.filter((a) => !a.archivado);
+  if (!act.length) { aviso("Primero agrega un activo"); return; }
+  $("#selActivo").innerHTML = act.map((a) => `<option value="${a.id}">${a.icono} ${esc(a.nombre)}</option>`).join("");
+  llenar($("#formServicio"), { fecha: hoy(), aBilletera: true });
+  if (tareaId) { const t = TODO.proximas.find((x) => x.id === tareaId); $("#selActivo").value = t.activoId; }
+  pintarTareasServicio(tareaId);
+  $("#dlgServicio").showModal();
+}
+$("#selActivo").addEventListener("change", () => pintarTareasServicio());
+$("#formServicio").addEventListener("submit", async (e) => {
+  if (e.submitter?.value !== "guardar") return;
+  e.preventDefault();
+  const d = datosDe(e.target);
+  d.tareaIds = $$("#tareasServicio input:checked").map((x) => x.value);
+  try { await api("/api/servicios", { body: d }); $("#dlgServicio").close(); aviso("Servicio registrado"); cargar(); }
+  catch (er) { aviso(er.message); }
+});
+
+// ---- Km ----
+$("#formKm").addEventListener("submit", async (e) => {
+  if (e.submitter?.value !== "guardar") return;
+  e.preventDefault();
+  try { await api(`/api/activos/${kmActivo}/km`, { body: datosDe(e.target) }); $("#dlgKm").close(); aviso("Kilometraje anotado"); cargar(); }
+  catch (er) { aviso(er.message); }
+});
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const ds = b.dataset;
+  const tareaDe = (id) => TODO.activos.flatMap((a) => a.tareas).find((t) => t.id === id);
+  if (ds.hecho) abrirServicio(ds.hecho);
+  else if (ds.tarea) abrirTarea(tareaDe(ds.tarea));
+  else if (ds.nuevaTarea) abrirTarea(null, ds.nuevaTarea);
+  else if (ds.activo) abrirActivo(TODO.activos.find((a) => a.id === ds.activo));
+  else if (ds.km) { kmActivo = ds.km; $("#kmNombre").textContent = TODO.activos.find((a) => a.id === ds.km).nombre; llenar($("#formKm"), { fecha: hoy() }); $("#dlgKm").showModal(); }
+  else if (ds.borrarServicio) { await api(`/api/servicios/${ds.borrarServicio}`, { method: "DELETE" }); aviso("Registro borrado"); cargar(); }
+});
+$("#btnActivo").addEventListener("click", () => abrirActivo(null));
+$("#btnServicio").addEventListener("click", () => abrirServicio());
+
+const c = await api("/api/catalogo");
+CAT = c.categorias; PLANT = c.plantillas;
+$("#selCat").innerHTML = Object.entries(CAT).map(([k, v]) => `<option value="${k}">${v.icono} ${esc(v.nombre)}</option>`).join("");
+pestanas();
+cargar();
+</script>
+</body>
+</html>

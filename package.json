@@ -1,0 +1,14 @@
+{
+  "name": "casa",
+  "version": "2.0.0-pre.1",
+  "private": true,
+  "description": "Mantenimiento, Despensa y Bóveda con un núcleo local compartido",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "inicializar": "node herramientas/inicializar.mjs",
+    "mantenimiento": "node Mantenimiento/Público/App/server.mjs",
+    "despensa": "node Despensa/Público/App/server.mjs",
+    "boveda": "node Boveda/Público/App/server.mjs",
+    "test": "node --test"
+  }
+}

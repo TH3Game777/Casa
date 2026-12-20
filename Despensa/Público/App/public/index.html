@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="application-name" content="Despensa">
+<title>Despensa · inventario y mercado</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141518'/%3E%3Ctext x='16' y='23' font-family='Georgia' font-size='20' fill='%238fc79a' text-anchor='middle'%3ED%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="comun.css">
+<style>
+  :root { --acento: #8fc79a; }
+  .grupo h3 { font-size: 13px; color: var(--suave); font-weight: 500; text-transform: uppercase; letter-spacing: .6px; margin: 18px 0 6px; }
+  .item { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--borde); }
+  .item .cual { flex: 1; min-width: 0; }
+  .item .cual small { display: block; color: var(--suave); }
+  .item.hecho .cual { text-decoration: line-through; opacity: .5; }
+  .filaCompra { display: grid; grid-template-columns: 2fr .8fr .9fr 1fr 1.1fr auto; gap: 6px; margin-bottom: 6px; }
+  @media (max-width: 640px) { .filaCompra { grid-template-columns: 1fr 1fr 1fr; } .filaCompra input[name="nombre"] { grid-column: 1 / -1; } }
+  .mover { display: flex; gap: 4px; }
+</style>
+</head>
+<body>
+<div class="envoltura">
+  <header class="cabeza">
+    <h1>Despensa</h1>
+    <span class="lema">Qué hay en casa, qué vence y qué falta para los menús.</span>
+    <span class="espacio"></span>
+    <button class="principal" id="btnProducto">+ Producto</button>
+  </header>
+
+  <div class="resumen" id="resumen"></div>
+  <p id="estadoFuentes" role="status" style="color:var(--alerta)" hidden></p>
+
+  <nav class="pestanas">
+    <button data-vista="v-inventario">Inventario</button>
+    <button data-vista="v-lista">Lista de mercado</button>
+    <button data-vista="v-compra">Registrar compra</button>
+    <button data-vista="v-historial">Compras</button>
+    <button data-vista="v-recetas">Recetas</button>
+  </nav>
+
+  <section class="vista" id="v-inventario">
+    <div class="fila" style="margin-bottom:10px">
+      <input class="buscador" id="buscar" placeholder="Buscar…">
+      <select id="filtroUbic" style="max-width:180px"><option value="">Toda la casa</option></select>
+      <select id="filtroEstado" style="max-width:200px">
+        <option value="">Todo</option><option value="atencion">Vence pronto o falta</option><option value="por-vencer">Vence pronto</option><option value="bajo">Bajo el mínimo</option><option value="agotado">Agotado</option>
+      </select>
+    </div>
+    <div id="inventario"></div>
+  </section>
+
+  <section class="vista oculto" id="v-lista">
+    <form class="fila" id="formLista" style="margin-bottom:6px">
+      <input name="nombre" placeholder="Agregar a la lista…" list="dlProductos" style="max-width:320px" required>
+      <input name="cantidad" placeholder="Cant." inputmode="decimal" style="max-width:90px">
+      <button class="principal">Agregar</button>
+      <span class="espacio"></span>
+      <button type="button" id="aCompra">Llevar lo marcado a «Registrar compra»</button>
+    </form>
+    <div id="lista"></div>
+    <details style="margin-top:22px">
+      <summary class="meta" style="cursor:pointer">Ingredientes extra pegados a mano (se suman a los del menú)</summary>
+      <p class="meta">Pega una línea por ingrediente, como en las hojas de Menu.xlsx: «Avena en hojuelas, 48 g», «Pechuga de pollo, 180 g»…</p>
+      <textarea id="menuManual" style="min-height:160px"></textarea>
+      <div class="fila" style="margin-top:6px"><button id="guardarMenu">Guardar menú</button><span class="meta" id="menuInfo"></span></div>
+    </details>
+  </section>
+
+  <section class="vista oculto" id="v-compra">
+    <form id="formCompra">
+      <div class="rejilla" style="margin-bottom:12px">
+        <label>Fecha <input type="date" name="fecha"></label>
+        <label>Tienda <input name="tienda" placeholder="D1, Éxito, plaza…"></label>
+        <label>Total pagado (COP) <input name="total" inputmode="numeric" placeholder="se suma solo si lo dejas vacío"></label>
+        <label class="fila" style="gap:6px;align-self:end"><input type="checkbox" name="aBilletera" checked> Enviar el gasto a Billetera</label>
+      </div>
+      <div class="filaCompra meta"><span>Producto</span><span>Cant.</span><span>Unidad</span><span>Precio</span><span>Vence</span><span></span></div>
+      <div id="filasCompra"></div>
+      <div class="fila" style="margin-top:8px">
+        <button type="button" id="otraFila">+ Otra línea</button>
+        <span class="espacio"></span>
+        <span class="meta" id="sumaCompra"></span>
+        <button class="principal">Guardar compra</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="vista oculto" id="v-historial">
+    <div class="fila" style="margin-bottom:10px">
+      <span class="meta" id="infoSync">Las facturas de «Compras Supermercados.xlsx» entran solas al inventario cada hora (sin mandarlas a Billetera, porque el Excel ya tiene su ID de Billetera).</span>
+      <span class="espacio"></span><button id="sincronizar">Traer facturas del Excel ahora</button>
+    </div>
+    <div id="historial"></div>
+  </section>
+
+  <section class="vista oculto" id="v-recetas">
+    <p class="meta">Los platos de «Menu Semanal.xlsx» se convierten en ingredientes con estas recetas. Una línea por ingrediente, por ejemplo «Leche descremada, 200 ml». Marca «No se compra» para lo que llega preparado (almuerzos a domicilio, panadería).</p>
+    <form id="formReceta" class="tarjeta" style="margin-bottom:14px">
+      <div class="rejilla">
+        <label>Plato <input name="plato" required placeholder="Batido proteina"></label>
+        <label class="fila" style="gap:6px;align-self:end"><input type="checkbox" name="sinCompra"> No se compra (llega preparado)</label>
+        <label class="ancho">Ingredientes por porción <textarea name="ingredientes" placeholder="Proteína ISO Whey, 48 g&#10;Leche descremada, 200 ml&#10;Banano, 1 und"></textarea></label>
+      </div>
+      <div class="pie"><button type="reset">Limpiar</button><button class="principal">Guardar receta</button></div>
+    </form>
+    <div id="recetas"></div>
+  </section>
+</div>
+
+<datalist id="dlProductos"></datalist>
+
+<dialog id="dlgProducto">
+  <form method="dialog" id="formProducto">
+    <h2 id="tituloProducto">Producto</h2>
+    <div class="rejilla">
+      <label>Nombre <input name="nombre" required></label>
+      <label>Categoría <select name="categoria" id="selCategoria"></select></label>
+      <label>Dónde se guarda <select name="ubicacion" id="selUbicacion"></select></label>
+      <label>Unidad <select name="unidad" id="selUnidad"></select></label>
+      <label id="campoCantidad">Cantidad que hay ahora <input name="cantidad" inputmode="decimal"></label>
+      <label id="campoVence">Vence <input type="date" name="vence"></label>
+      <label>Mínimo (avisar cuando quede esto) <input name="minimo" inputmode="decimal"></label>
+      <label>Dura abierto/fresco (días) <input name="duraDias" inputmode="numeric" placeholder="para sugerir el vencimiento"></label>
+      <label class="ancho">Otros nombres en los menús (separados por coma) <input name="alias" placeholder="p. ej. Proteína ISO Whey, Proteína de suero"></label>
+      <label class="ancho">Notas <textarea name="notas"></textarea></label>
+    </div>
+    <div class="pie">
+      <button type="button" class="peligro" id="borrarProducto">Eliminar</button>
+      <span class="espacio"></span>
+      <button value="cancelar" formnovalidate>Cancelar</button>
+      <button class="principal" value="guardar">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgMover">
+  <form method="dialog" id="formMover">
+    <h2 id="tituloMover"></h2>
+    <div class="rejilla">
+      <label>Cantidad (<span id="uniMover"></span>) <input name="cantidad" inputmode="decimal" required></label>
+      <label id="campoVenceMover">Vence <input type="date" name="vence"></label>
+      <label id="campoMotivo">Motivo <input name="motivo" placeholder="se dañó, se venció…"></label>
+    </div>
+    <div class="pie"><button value="cancelar" formnovalidate>Cancelar</button><button class="principal" value="guardar">Listo</button></div>
+  </form>
+</dialog>
+
+<script type="module">
+import { api, $, $$, esc, fecha, cuando, pesos, num, aviso, datosDe, llenar, pestanas, hoy } from "./comun.js";
+
+let CAT = {}, PRODUCTOS = [], LISTA = null, editando = null, moviendo = null;
+const ESTADO = { vencido: ["mal", "Vencido"], "por-vencer": ["alerta", "Vence pronto"], agotado: ["mal", "Agotado"], bajo: ["alerta", "Bajo"], ok: ["bien", "Hay"] };
+const cant = (n, u) => n === null || n === undefined ? "" : `${num(n)} ${u || ""}`.trim();
+
+async function cargar() {
+  const [r, l, e] = await Promise.all([api("/api/productos"), api("/api/lista"), api("/api/estadisticas")]);
+  PRODUCTOS = r.productos; LISTA = l;
+  const fallos = Object.values(l.menu.detalle).filter(f => !f.ok).map(f => f.motivo);
+  const estado = $("#estadoFuentes");
+  estado.hidden = fallos.length === 0;
+  estado.textContent = fallos.length ? fallos.join(" ") + " La lista de mercado puede estar incompleta." : "";
+  $("#dlProductos").innerHTML = PRODUCTOS.map((p) => `<option value="${esc(p.nombre)}">`).join("");
+  const c = (s) => PRODUCTOS.filter((p) => p.estado === s).length;
+  $("#resumen").innerHTML = `
+    <div class="cifra"><b>${PRODUCTOS.length}</b><span>productos</span></div>
+    <div class="cifra"><b style="color:var(--alerta)">${c("por-vencer") + c("vencido")}</b><span>vencen en ≤ ${CAT.avisarDias} días</span></div>
+    <div class="cifra"><b style="color:var(--mal)">${l.bajos.length}</b><span>bajo el mínimo</span></div>
+    <div class="cifra"><b>${l.menu.faltan.length}</b><span>faltan para el menú</span></div>
+    <div class="cifra"><b>${pesos(e.gasto30)}</b><span>mercado últimos 30 días</span></div>`;
+  pintarInventario(); pintarLista();
+}
+
+function pintarInventario() {
+  const q = $("#buscar").value.toLowerCase(), u = $("#filtroUbic").value, f = $("#filtroEstado").value;
+  const ps = PRODUCTOS.filter((p) => (!q || (p.nombre + " " + p.alias.join(" ")).toLowerCase().includes(q)) && (!u || p.ubicacion === u)
+    && (!f || (f === "atencion" ? p.estado !== "ok" : f === "por-vencer" ? ["por-vencer", "vencido"].includes(p.estado) : p.estado === f)));
+  if (!ps.length) { $("#inventario").innerHTML = `<div class="vacio">${PRODUCTOS.length ? "Nada con ese filtro." : "Despensa vacía. Agrega productos uno a uno o registra tu próxima compra y se llenará sola."}</div>`; return; }
+  const grupos = {};
+  for (const p of ps) (grupos[p.ubicacion] ||= []).push(p);
+  $("#inventario").innerHTML = Object.entries(grupos).map(([g, lista]) => `<div class="grupo"><h3>${esc(g)}</h3>${lista.map((p) => {
+    const [cl, tx] = ESTADO[p.estado];
+    return `<div class="item"><div class="cual"><b>${esc(p.nombre)}</b> · ${cant(p.cantidad, p.unidad)}
+      <small>${esc(p.categoria)}${p.vence ? ` · vence ${fecha(p.vence)} (${cuando(p.dias)})` : ""}${p.minimo !== null ? ` · mínimo ${cant(p.minimo, p.unidad)}` : ""}${p.lotes.length > 1 ? ` · ${p.lotes.length} lotes` : ""}</small></div>
+      <span class="etiqueta ${cl}">${tx}</span>
+      <div class="mover"><button class="chico" data-mov="usar" data-id="${p.id}" title="Usé">−</button><button class="chico" data-mov="agregar" data-id="${p.id}" title="Agregar">+</button>
+      <button class="chico" data-mov="botar" data-id="${p.id}" title="Se botó">🗑</button><button class="chico" data-editar="${p.id}">…</button></div></div>`;
+  }).join("")}</div>`).join("");
+}
+
+function pintarLista() {
+  const l = LISTA, m = l.menu;
+  const manual = l.manual.filter((x) => !x.hecho), hechos = l.manual.filter((x) => x.hecho);
+  const fila = (nombre, detalle, attrs = "", marcado = true) => `<div class="item"><input type="checkbox" class="marcar" ${attrs} ${marcado ? "checked" : ""}><div class="cual">${esc(nombre)}<small>${detalle}</small></div></div>`;
+  let html = "";
+  html += `<div class="grupo"><h3>Para el menú ${m.fuente ? `(${esc(m.fuente)}, ${fecha(m.desde)} – ${fecha(m.hasta)})` : ""}</h3>`;
+  if (!m.fuente) html += `<div class="vacio">No encontré menú para estos días (${esc(m.detalle?.menuSemanal?.motivo || "sin platos")}). Puedes pegar ingredientes abajo.</div>`;
+  else if (!m.faltan.length) html += `<div class="meta">${m.incompleto ? "Tienes los ingredientes de las fuentes disponibles." : "Tienes todo lo del menú. 👌"}</div>`;
+  else html += m.faltan.map((x) => fila(x.nombre, `${x.cantidad !== null ? `necesitas ${cant(x.cantidad, x.unidad)}` : "sin cantidad"}${x.tengo !== null ? ` · tienes ${cant(x.tengo, x.unidadProducto)}` : " · no está en la despensa"}${x.veces > 1 ? ` · aparece ${x.veces} veces` : ""}`,
+    `data-nombre="${esc(x.nombre)}" data-producto="${x.productoId || ""}" data-cant="${x.unidad === x.unidadProducto || !x.productoId ? x.cantidad ?? "" : ""}" data-unidad="${esc(x.unidadProducto || x.unidad || "")}"`)).join("");
+  const filaPlato = (x) =>
+    `<div class="item"><div class="cual">${esc(x.plato)}<small>${esc(x.comida || "")} · ${x.dias.map(fecha).join(", ")}</small></div><button class="chico" data-receta="${esc(x.plato)}">Escribir receta</button><button class="chico" data-sincompra="${esc(x.plato)}">No se compra</button></div>`;
+  const deCasa = (m.sinReceta || []).filter((x) => !x.envio), delServicio = (m.sinReceta || []).filter((x) => x.envio);
+  if (deCasa.length) html += `<details style="margin-top:6px"><summary class="meta" style="cursor:pointer">${deCasa.length} platos del menú sin receta (no sé qué ingredientes llevan)</summary>${deCasa.map(filaPlato).join("")}</details>`;
+  if (delServicio.length) html += `<details style="margin-top:6px"><summary class="meta" style="cursor:pointer">${delServicio.length} platos que también están en la hoja MenuEnvio (parecen llegar preparados)</summary>${delServicio.map(filaPlato).join("")}</details>`;
+  if (m.cubiertos.length) html += `<details><summary class="meta" style="cursor:pointer;margin-top:6px">${m.cubiertos.length} ingredientes ya los tienes</summary>${m.cubiertos.map((x) => `<div class="meta">✓ ${esc(x.nombre)} (${cant(x.tengo, x.unidadProducto)})</div>`).join("")}</details>`;
+  html += `</div>`;
+  html += `<div class="grupo"><h3>Bajo el mínimo</h3>${l.bajos.length ? l.bajos.map((x) => fila(x.nombre, `tienes ${cant(x.tengo, x.unidad)} · mínimo ${cant(x.minimo, x.unidad)}`, `data-nombre="${esc(x.nombre)}" data-producto="${x.productoId}" data-unidad="${esc(x.unidad)}"`)).join("") : `<div class="meta">Nada bajo el mínimo.</div>`}</div>`;
+  html += `<div class="grupo"><h3>Agregado a mano</h3>${manual.length ? manual.map((x) => `<div class="item"><input type="checkbox" class="marcar" checked data-nombre="${esc(x.nombre)}" data-producto="${x.productoId || ""}" data-cant="${x.cantidad ?? ""}"><div class="cual">${esc(x.nombre)}<small>${x.cantidad ? cant(x.cantidad, x.unidad) : ""}</small></div><button class="chico" data-tachar="${x.id}">Tachar</button></div>`).join("") : `<div class="meta">Nada por ahora.</div>`}
+    ${hechos.length ? `<div class="fila" style="margin-top:6px"><span class="meta">${hechos.length} ya comprado(s)</span><button class="chico" id="limpiarLista">Limpiar</button></div>` : ""}</div>`;
+  $("#lista").innerHTML = html;
+}
+
+// ---- Producto ----
+function abrirProducto(p) {
+  editando = p || null;
+  llenar($("#formProducto"), p ? { ...p, alias: p.alias.join(", ") } : { categoria: "Otros", ubicacion: "Alacena", unidad: "und" });
+  $("#tituloProducto").textContent = p ? p.nombre : "Nuevo producto";
+  $("#campoCantidad").classList.toggle("oculto", !!p); $("#campoVence").classList.toggle("oculto", !!p);
+  $("#borrarProducto").classList.toggle("oculto", !p);
+  $("#dlgProducto").showModal();
+}
+$("#formProducto").addEventListener("submit", async (e) => {
+  if (e.submitter?.value !== "guardar") return;
+  e.preventDefault();
+  try {
+    const d = datosDe(e.target);
+    if (editando) await api(`/api/productos/${editando.id}`, { method: "PUT", body: d }); else await api("/api/productos", { body: d });
+    $("#dlgProducto").close(); aviso("Guardado"); cargar();
+  } catch (er) { aviso(er.message); }
+});
+$("#borrarProducto").addEventListener("click", async () => { await api(`/api/productos/${editando.id}`, { method: "DELETE" }); $("#dlgProducto").close(); aviso("Eliminado"); cargar(); });
+
+// ---- Movimientos ----
+$("#formMover").addEventListener("submit", async (e) => {
+  if (e.submitter?.value !== "guardar") return;
+  e.preventDefault();
+  try { await api(`/api/productos/${moviendo.p.id}/mover`, { body: { ...datosDe(e.target), tipo: moviendo.tipo } }); $("#dlgMover").close(); cargar(); }
+  catch (er) { aviso(er.message); }
+});
+
+// ---- Lista ----
+$("#formLista").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try { await api("/api/lista", { body: datosDe(e.target) }); e.target.reset(); cargar(); } catch (er) { aviso(er.message); }
+});
+$("#aCompra").addEventListener("click", () => {
+  const marcados = $$("#lista .marcar:checked").map((x) => x.dataset);
+  if (!marcados.length) { aviso("No hay nada marcado"); return; }
+  $("#filasCompra").innerHTML = "";
+  for (const m of marcados) agregarFila({ nombre: m.nombre, cantidad: m.cant || "", unidad: m.unidad || "" });
+  agregarFila();
+  document.querySelector('[data-vista="v-compra"]').click();
+});
+$("#guardarMenu").addEventListener("click", async () => {
+  const r = await api("/api/menu-manual", { method: "PUT", body: { texto: $("#menuManual").value } });
+  $("#menuInfo").textContent = `${r.lineas} ingredientes reconocidos`; cargar();
+});
+
+// ---- Compra ----
+function agregarFila(v = {}) {
+  const d = document.createElement("div");
+  d.className = "filaCompra";
+  d.innerHTML = `<input name="nombre" list="dlProductos" placeholder="Producto" value="${esc(v.nombre || "")}">
+    <input name="cantidad" inputmode="decimal" placeholder="1" value="${esc(v.cantidad ?? "")}">
+    <select name="unidad">${CAT.unidades.map((u) => `<option ${u === (v.unidad || "und") ? "selected" : ""}>${u}</option>`).join("")}</select>
+    <input name="precio" inputmode="numeric" placeholder="$">
+    <input name="vence" type="date">
+    <button type="button" class="chico" title="Quitar línea">×</button>`;
+  d.querySelector("button").addEventListener("click", () => { d.remove(); sumar(); });
+  d.querySelector('[name="nombre"]').addEventListener("change", (e) => {
+    const p = PRODUCTOS.find((x) => x.nombre.toLowerCase() === e.target.value.toLowerCase());
+    if (p) d.querySelector('[name="unidad"]').value = p.unidad;
+  });
+  d.querySelector('[name="precio"]').addEventListener("input", sumar);
+  $("#filasCompra").append(d);
+}
+const aNum = (s) => Number(String(s || "").replace(/\./g, "").replace(",", ".")) || 0;
+function sumar() {
+  const s = $$("#filasCompra [name=precio]").reduce((t, x) => t + aNum(x.value), 0);
+  $("#sumaCompra").textContent = s ? `Suma: ${pesos(s)}` : "";
+}
+$("#otraFila").addEventListener("click", () => agregarFila());
+$("#formCompra").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const items = $$("#filasCompra .filaCompra").map((f) => Object.fromEntries($$("input,select", f).map((x) => [x.name, x.value]))).filter((x) => x.nombre.trim());
+  const cab = datosDe(e.target);
+  try {
+    const r = await api("/api/compras", { body: { fecha: cab.fecha, tienda: cab.tienda, total: cab.total, aBilletera: cab.aBilletera, items } });
+    aviso(`Compra guardada: ${r.compra.items.length} productos${r.compra.total ? ` · ${pesos(r.compra.total)}` : ""}`);
+    nuevaCompra(); cargar(); cargarHistorial();
+  } catch (er) { aviso(er.message); }
+});
+function nuevaCompra() {
+  llenar($("#formCompra"), { fecha: hoy(), aBilletera: true });
+  $("#filasCompra").innerHTML = ""; for (let i = 0; i < 3; i++) agregarFila(); sumar();
+}
+
+async function cargarHistorial() {
+  try {
+    const estado = await api("/api/compras/sincronizar-excel");
+    $("#infoSync").textContent = estado.cuando
+      ? `Última sincronización del libro de compras el ${new Date(estado.cuando).toLocaleString("es-CO")}. ${estado.nuevas} factura(s) nuevas.`
+      : "Aún no se ha consultado el libro de compras.";
+  } catch (er) { $("#infoSync").textContent = er.message; }
+  const r = await api("/api/compras");
+  $("#historial").innerHTML = r.compras.length ? `<table><tr><th>Fecha</th><th>Tienda</th><th>Productos</th><th class="num">Total</th><th></th></tr>${r.compras.map((c) =>
+    `<tr><td>${fecha(c.fecha)}</td><td>${esc(c.tienda)}</td><td>${c.items.map((i) => esc(i.nombre)).join(", ")}</td><td class="num">${pesos(c.total)}</td><td><button class="chico peligro" data-borrar-compra="${c.id}" title="Deshacer compra">×</button></td></tr>`).join("")}</table>`
+    : `<div class="vacio">Aún no hay compras registradas.</div>`;
+}
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const ds = b.dataset;
+  if (ds.editar) abrirProducto(PRODUCTOS.find((p) => p.id === ds.editar));
+  else if (ds.mov) {
+    const p = PRODUCTOS.find((x) => x.id === ds.id);
+    moviendo = { p, tipo: ds.mov };
+    $("#tituloMover").textContent = { usar: `Usé ${p.nombre}`, agregar: `Agregar ${p.nombre}`, botar: `Se botó ${p.nombre}` }[ds.mov];
+    $("#uniMover").textContent = p.unidad;
+    llenar($("#formMover"), {});
+    $("#campoVenceMover").classList.toggle("oculto", ds.mov !== "agregar");
+    $("#campoMotivo").classList.toggle("oculto", ds.mov !== "botar");
+    $("#dlgMover").showModal();
+  } else if (ds.tachar) { await api(`/api/lista/${ds.tachar}`, { method: "PUT", body: { hecho: true } }); cargar(); }
+  else if (b.id === "limpiarLista") { await api("/api/lista/limpiar", { method: "POST" }); cargar(); }
+  else if (ds.receta) { llenar($("#formReceta"), { plato: ds.receta }); document.querySelector('[data-vista="v-recetas"]').click(); $("#formReceta").ingredientes.focus(); }
+  else if (ds.sincompra) { await api("/api/recetas", { body: { plato: ds.sincompra, sinCompra: true, ingredientes: "" } }); aviso("Anotado: no se compra"); cargar(); }
+  else if (ds.editarReceta) { const r = RECETAS.find((x) => x.id === ds.editarReceta); llenar($("#formReceta"), r); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  else if (ds.borrarReceta) { await api(`/api/recetas/${ds.borrarReceta}`, { method: "DELETE" }); cargarRecetas(); cargar(); }
+  else if (b.id === "sincronizar") {
+    b.disabled = true;
+    try {
+      const r = await api("/api/compras/sincronizar-excel", { method: "POST" });
+      aviso(`${r.nuevas} factura(s) nuevas`);
+      await Promise.all([cargar(), cargarHistorial()]);
+    } catch (er) {
+      $("#infoSync").textContent = er.message;
+      aviso(er.message);
+    } finally { b.disabled = false; }
+  }
+  else if (ds.borrarCompra) { await api(`/api/compras/${ds.borrarCompra}`, { method: "DELETE" }); aviso("Compra deshecha"); cargar(); cargarHistorial(); }
+});
+let RECETAS = [];
+async function cargarRecetas() {
+  RECETAS = (await api("/api/recetas")).recetas;
+  $("#recetas").innerHTML = RECETAS.length ? RECETAS.map((r) => `<div class="item"><div class="cual"><b>${esc(r.plato)}</b>${r.sinCompra ? ` <span class="etiqueta">no se compra</span>` : ""}<small>${esc(r.ingredientes.split("\n").filter(Boolean).join(" · "))}</small></div>
+    <button class="chico" data-editar-receta="${r.id}">Editar</button><button class="chico peligro" data-borrar-receta="${r.id}">×</button></div>`).join("") : `<div class="vacio">Sin recetas todavía. Empieza por lo que más se repite en el menú, como el batido de proteína.</div>`;
+}
+$("#formReceta").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try { const r = await api("/api/recetas", { body: datosDe(e.target) }); aviso(`Receta guardada (${r.lineas} ingredientes)`); e.target.reset(); cargarRecetas(); cargar(); }
+  catch (er) { aviso(er.message); }
+});
+for (const id of ["#buscar", "#filtroUbic", "#filtroEstado"]) $(id).addEventListener("input", pintarInventario);
+$("#btnProducto").addEventListener("click", () => abrirProducto(null));
+
+CAT = await api("/api/catalogo");
+$("#selCategoria").innerHTML = CAT.categorias.map((c) => `<option>${esc(c)}</option>`).join("");
+$("#selUbicacion").innerHTML = CAT.ubicaciones.map((c) => `<option>${esc(c)}</option>`).join("");
+$("#filtroUbic").innerHTML += CAT.ubicaciones.map((c) => `<option>${esc(c)}</option>`).join("");
+$("#selUnidad").innerHTML = CAT.unidades.map((c) => `<option>${esc(c)}</option>`).join("");
+$("#menuManual").value = (await api("/api/menu-manual")).texto || "";
+nuevaCompra();
+pestanas((v) => { if (v === "v-historial") cargarHistorial(); if (v === "v-recetas") cargarRecetas(); });
+cargar();
+</script>
+</body>
+</html>
